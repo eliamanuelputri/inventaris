@@ -98,7 +98,7 @@ foreach ($batches as $b) {
                 </div>
                 <div class="mt-3">
                     <div class="text-2xl font-black text-brand-600"><?= $countLowStock ?> <span class="text-xs font-semibold text-slate-400">Item</span></div>
-                    <div class="text-xs text-slate-500 mt-0.5">Sisa stok fisik $\le$ batas minimum</div>
+                    <div class="text-xs text-slate-500 mt-0.5">Sisa stok fisik &le; batas minimum</div>
                 </div>
             </a>
 
@@ -124,7 +124,7 @@ foreach ($batches as $b) {
                 </div>
                 <div class="mt-3">
                     <div class="text-2xl font-black text-crimson-600"><?= $countExpiringSoon ?> <span class="text-xs font-semibold text-slate-400">Batch</span></div>
-                    <div class="text-xs text-slate-500 mt-0.5">Expired atau kedaluwarsa dlm $\le$ 30 hari</div>
+                    <div class="text-xs text-slate-500 mt-0.5">Expired atau kedaluwarsa dlm &le; 30 hari</div>
                 </div>
             </a>
 
@@ -139,7 +139,7 @@ foreach ($batches as $b) {
                 ⚠️ Stok Menipis (<?= $countLowStock ?>)
             </a>
             <a href="<?= BASE_URL ?>index.php?page=forecasting&filter=fast_burn" class="rounded-xl px-4 py-2 text-xs font-bold transition whitespace-nowrap <?= $filter === 'fast_burn' ? 'bg-amber-600 text-white shadow' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50' ?>">
-                📉 Cepat Habis $\le$ 14 Hari (<?= $countFastBurn ?>)
+                📉 Cepat Habis &le; 14 Hari (<?= $countFastBurn ?>)
             </a>
             <a href="<?= BASE_URL ?>index.php?page=forecasting&filter=expiring" class="rounded-xl px-4 py-2 text-xs font-bold transition whitespace-nowrap <?= $filter === 'expiring' ? 'bg-crimson-600 text-white shadow' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50' ?>">
                 📅 Batch Dekat Expired (<?= $countExpiringSoon ?>)
@@ -152,7 +152,7 @@ foreach ($batches as $b) {
                 <div class="p-4 border-b border-slate-100 flex items-center justify-between">
                     <div>
                         <h2 class="text-sm font-bold text-slate-900">Analisis Perkiraan Stok Habis (Burn Rate 30 Hari)</h2>
-                        <p class="text-[11px] text-slate-400">Formula: Burn Rate = $\frac{\sum \text{Qty Keluar 30 Hari}}{30}$ &bull; Estimasi Sisa Hari = $\frac{\text{Sisa Stok}}{\text{Burn Rate}}$</p>
+                        <p class="text-[11px] text-slate-400">Formula: Burn Rate = (Total Qty Keluar 30 Hari &divide; 30) &bull; Estimasi Sisa Hari = (Sisa Stok &divide; Burn Rate)</p>
                     </div>
                 </div>
 
