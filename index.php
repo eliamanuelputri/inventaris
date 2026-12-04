@@ -90,6 +90,8 @@ if (is_logged_in() && $page === 'login') {
 // Route mapping
 $routes = [
     'dashboard'       => 'pages/dashboard.php',
+    'notifications'   => 'pages/notifications.php',
+    'verify_report'   => 'pages/verify_report.php',
     'scanner'         => 'pages/scanner.php',
     'login'           => 'pages/login.php',
     'products'        => 'pages/products/index.php',
@@ -98,8 +100,10 @@ $routes = [
     'products_detail' => 'pages/products/detail.php',
     'inbound'         => 'pages/transactions/inbound.php',
     'inbound_create'  => 'pages/transactions/inbound_create.php',
+    'inbound_realize' => 'pages/transactions/inbound_realize.php',
     'outbound'        => 'pages/transactions/outbound.php',
     'outbound_create' => 'pages/transactions/outbound_create.php',
+    'outbound_realize'=> 'pages/transactions/outbound_realize.php',
     'stock_cards'     => 'pages/transactions/stock_cards.php',
     'forecasting'     => 'pages/forecasting/index.php',
     'opname'          => 'pages/opname/index.php',

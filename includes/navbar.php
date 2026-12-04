@@ -5,26 +5,38 @@ $pdo = db();
 // Hitung notifikasi stok menipis & hampir kedaluwarsa untuk badge lonceng
 $alertLowStockCount = 0;
 $alertExpiryCount = 0;
+$unreadNotifCount = 0;
+$user = current_user();
+$userRole = $user['role'] ?? 'petugas';
+if ($userRole === 'admin') $userRole = 'superadmin';
+$userId = (int)($user['id'] ?? 0);
 
 if ($pdo) {
     try {
-        $stmtLow = $pdo->query("SELECT COUNT(*) FROM products WHERE current_stock <= min_stock");
-        $alertLowStockCount = (int)$stmtLow->fetchColumn();
+        if (is_superadmin() || is_gudang()) {
+            $stmtLow = $pdo->query("SELECT COUNT(*) FROM products WHERE current_stock <= min_stock");
+            $alertLowStockCount = (int)$stmtLow->fetchColumn();
 
-        $stmtExp = $pdo->query("
-            SELECT COUNT(*) 
-            FROM product_batches 
-            WHERE current_qty > 0 
-              AND expiry_date IS NOT NULL 
-              AND expiry_date <= DATE_ADD(CURDATE(), INTERVAL 30 DAY)
-        ");
-        $alertExpiryCount = (int)$stmtExp->fetchColumn();
+            $stmtExp = $pdo->query("
+                SELECT COUNT(*) 
+                FROM product_batches 
+                WHERE current_qty > 0 
+                  AND expiry_date IS NOT NULL 
+                  AND expiry_date <= DATE_ADD(CURDATE(), INTERVAL 30 DAY)
+            ");
+            $alertExpiryCount = (int)$stmtExp->fetchColumn();
+        }
+
+        if ($userId > 0) {
+            $stmtN = $pdo->prepare("SELECT COUNT(*) FROM notifications WHERE is_read = 0 AND target_role = :r AND (target_user_id IS NULL OR target_user_id = :u)");
+            $stmtN->execute(['r' => $userRole, 'u' => $userId]);
+            $unreadNotifCount = (int)$stmtN->fetchColumn();
+        }
     } catch (Exception $e) {
         // Fallback jika belum migrasi
     }
 }
-$totalAlerts = $alertLowStockCount + $alertExpiryCount;
-$user = current_user();
+$totalAlerts = $alertLowStockCount + $alertExpiryCount + $unreadNotifCount;
 ?>
 <header class="no-print sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between border-b border-slate-200/80 bg-white/95 px-4 backdrop-blur shadow-sm sm:px-6">
     <!-- Left: Hamburger (Mobile) & Brand Title -->
@@ -106,6 +118,18 @@ $user = current_user();
                 </div>
 
                 <div class="space-y-1.5 max-h-64 overflow-y-auto">
+                    <?php if ($unreadNotifCount > 0): ?>
+                        <a href="<?= BASE_URL ?>index.php?page=notifications" class="flex items-start gap-2.5 rounded-xl p-2 bg-brand-50/70 hover:bg-brand-100/70 text-slate-700 transition">
+                            <div class="rounded-lg bg-brand-100 p-1.5 text-brand-600 mt-0.5">
+                                <i data-lucide="<?= is_superadmin() ? 'file-text' : 'bell-ring' ?>" class="h-4 w-4"></i>
+                            </div>
+                            <div class="text-xs">
+                                <p class="font-bold text-slate-900"><?= $unreadNotifCount ?> <?= is_superadmin() ? 'Laporan Gudang Baru' : 'Notifikasi Baru' ?></p>
+                                <p class="text-slate-500 text-[11px]">Klik untuk melihat rincian &amp; tindakan lanjutan.</p>
+                            </div>
+                        </a>
+                    <?php endif; ?>
+
                     <?php if ($alertLowStockCount > 0): ?>
                         <a href="<?= BASE_URL ?>index.php?page=forecasting&filter=low_stock" class="flex items-start gap-2.5 rounded-xl p-2 hover:bg-orange-50 text-slate-700 transition">
                             <div class="rounded-lg bg-orange-100 p-1.5 text-brand-600 mt-0.5">
@@ -158,7 +182,13 @@ $user = current_user();
                     <div class="hidden text-left sm:block">
                         <div class="text-xs font-bold leading-none text-slate-800"><?= sanitize($user['name'] ?? 'Pengguna') ?></div>
                         <div class="text-[10px] uppercase font-semibold tracking-wider text-slate-400 mt-0.5">
-                            <?= ($user['role'] ?? '') === 'admin' ? '<span class="text-brand-600">Admin</span>' : '<span class="text-blue-600">Petugas</span>' ?>
+                            <?php if (is_superadmin()): ?>
+                                <span class="text-brand-600">Superadmin</span>
+                            <?php elseif (is_gudang()): ?>
+                                <span class="text-emerald-600">Bagian Gudang</span>
+                            <?php else: ?>
+                                <span class="text-blue-600">Petugas</span>
+                            <?php endif; ?>
                         </div>
                     </div>
                     <i data-lucide="chevron-down" class="h-3.5 w-3.5 text-slate-400"></i>

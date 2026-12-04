@@ -7,7 +7,7 @@ require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/functions.php';
 
-require_login();
+require_admin(); // Master data barang dikelola oleh Admin
 $pdo = db();
 if (!$pdo) {
     flash_set('error', 'Koneksi database gagal.');
@@ -17,9 +17,14 @@ if (!$pdo) {
 
 $action = $_GET['action'] ?? ($_POST['action'] ?? '');
 
-// Helper upload foto
-function handle_image_upload(?array $file): ?string {
-    if (!$file || empty($file['name']) || $file['error'] !== UPLOAD_ERR_OK) {
+// Helper upload foto dengan pesan error yang jelas
+function handle_image_upload(?array $file, ?string &$uploadError = null): ?string {
+    if (!$file || empty($file['name']) || $file['error'] === UPLOAD_ERR_NO_FILE) {
+        return null;
+    }
+
+    if ($file['error'] !== UPLOAD_ERR_OK) {
+        $uploadError = 'Gagal mengunggah foto (kode error: ' . $file['error'] . '). Pastikan ukuran file di bawah batas server.';
         return null;
     }
 
@@ -28,6 +33,7 @@ function handle_image_upload(?array $file): ?string {
     $ext = strtolower($fileInfo['extension'] ?? '');
 
     if (!in_array($ext, $allowedExts)) {
+        $uploadError = 'Format foto tidak didukung. Gunakan JPG, JPEG, PNG, atau WEBP.';
         return null;
     }
 
@@ -43,6 +49,7 @@ function handle_image_upload(?array $file): ?string {
         return $newFileName;
     }
 
+    $uploadError = 'Gagal memindahkan file foto ke folder uploads.';
     return null;
 }
 
@@ -75,7 +82,13 @@ if ($action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
-    $imageName = handle_image_upload($_FILES['image'] ?? null);
+    $uploadError = null;
+    $imageName = handle_image_upload($_FILES['image'] ?? null, $uploadError);
+    if ($uploadError) {
+        flash_set('error', $uploadError);
+        header('Location: ' . BASE_URL . 'index.php?page=products_create');
+        exit;
+    }
 
     try {
         $pdo->beginTransaction();
@@ -153,7 +166,28 @@ if ($action === 'update' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
-    $imageName = handle_image_upload($_FILES['image'] ?? null);
+    if (empty($sku) || empty($name)) {
+        flash_set('error', 'Kode SKU dan Nama barang wajib diisi.');
+        header('Location: ' . BASE_URL . 'index.php?page=products_edit&id=' . $id);
+        exit;
+    }
+
+    // Cek duplikasi SKU pada barang lain
+    $stmtDup = $pdo->prepare("SELECT id FROM products WHERE sku = :sku AND id != :id LIMIT 1");
+    $stmtDup->execute(['sku' => $sku, 'id' => $id]);
+    if ($stmtDup->fetch()) {
+        flash_set('error', "Kode SKU '{$sku}' sudah digunakan oleh barang lain.");
+        header('Location: ' . BASE_URL . 'index.php?page=products_edit&id=' . $id);
+        exit;
+    }
+
+    $uploadError = null;
+    $imageName = handle_image_upload($_FILES['image'] ?? null, $uploadError);
+    if ($uploadError) {
+        flash_set('error', $uploadError);
+        header('Location: ' . BASE_URL . 'index.php?page=products_edit&id=' . $id);
+        exit;
+    }
     if (!$imageName) {
         $imageName = $oldProduct['image'];
     }

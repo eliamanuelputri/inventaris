@@ -103,8 +103,11 @@ $flash = flash_get();
         </div>
     <?php endif; ?>
 
-    <!-- Scripts: PWA, Barcode, Lucide -->
-    <script>
+    <!-- Top SPA Progress Bar -->
+    <div id="spa-progress-bar" class="no-print fixed top-0 left-0 h-0.5 bg-gradient-to-r from-brand-500 to-crimson-600 z-50 transition-all duration-200 pointer-events-none" style="width: 0%; opacity: 0;"></div>
+
+    <!-- Scripts: PWA, Barcode, Lucide, SPA Navigation -->
+    <script data-global-script="true">
         // Inisialisasi Lucide Icons
         document.addEventListener('DOMContentLoaded', () => {
             if (window.lucide) {
@@ -202,6 +205,198 @@ $flash = flash_get();
                 }
             }
         }
+
+        // ============================================================
+        // SPA Smooth Navigation (Tanpa Reload & Sidebar Tetap Stabil)
+        // ============================================================
+        (function() {
+            const progressBar = document.getElementById('spa-progress-bar');
+
+            function getPageFromUrl(urlStr) {
+                try {
+                    const u = new URL(urlStr, window.location.origin);
+                    return u.searchParams.get('page') || 'dashboard';
+                } catch (e) {
+                    return 'dashboard';
+                }
+            }
+
+            function updateSidebarActiveState(targetUrl) {
+                const activePage = getPageFromUrl(targetUrl);
+                // Map sub-pages to parent menu key
+                const parentMap = {
+                    'products_create': 'products',
+                    'products_edit': 'products',
+                    'products_detail': 'products',
+                    'inbound_create': 'inbound',
+                    'inbound_realize': 'inbound',
+                    'outbound_create': 'outbound',
+                    'outbound_realize': 'outbound',
+                    'opname_create': 'opname',
+                    'opname_detail': 'opname'
+                };
+                const hasExactMenu = document.querySelector(`#desktop-sidebar a[data-nav-page="${activePage}"]`) !== null;
+                const effectivePage = hasExactMenu ? activePage : (parentMap[activePage] || activePage);
+
+                // Desktop Sidebar & Mobile Drawer
+                document.querySelectorAll('#desktop-sidebar a[data-nav-page], #mobile-drawer a[data-nav-page]').forEach(link => {
+                    const navPage = link.getAttribute('data-nav-page');
+                    const isActive = (navPage === effectivePage);
+                    const icon = link.querySelector('svg, i[data-lucide]');
+
+                    if (isActive) {
+                        link.classList.remove('text-slate-600', 'text-slate-700', 'hover:bg-slate-100', 'hover:text-slate-900');
+                        link.classList.add('bg-gradient-to-r', 'from-brand-500', 'to-crimson-600', 'text-white', 'shadow-md', 'shadow-brand-500/20');
+                        if (icon) {
+                            icon.classList.remove('text-slate-400', 'text-emerald-500', 'text-crimson-500', 'text-amber-500', 'text-brand-500', 'text-brand-600', 'group-hover:text-slate-600');
+                            icon.classList.add('text-white');
+                        }
+                    } else {
+                        link.classList.remove('bg-gradient-to-r', 'from-brand-500', 'to-crimson-600', 'text-white', 'shadow-md', 'shadow-brand-500/20', 'bg-brand-500');
+                        link.classList.add('text-slate-600', 'hover:bg-slate-100', 'hover:text-slate-900');
+                        if (icon) {
+                            icon.classList.remove('text-white');
+                            const defaultIconColor = link.getAttribute('data-icon-color') || 'text-slate-400';
+                            icon.classList.add(defaultIconColor);
+                        }
+                    }
+                });
+
+                // Mobile Bottom Nav
+                document.querySelectorAll('#mobile-bottom-nav a[data-nav-page]').forEach(link => {
+                    const navPage = link.getAttribute('data-nav-page');
+                    if (navPage === effectivePage) {
+                        link.classList.remove('text-slate-400');
+                        link.classList.add('text-brand-600');
+                    } else {
+                        link.classList.remove('text-brand-600');
+                        link.classList.add('text-slate-400');
+                    }
+                });
+            }
+
+            async function navigateSpa(url, pushHistory = true) {
+                if (!document.querySelector('main')) {
+                    window.location.href = url;
+                    return;
+                }
+
+                // Matikan kamera scanner jika sebelumnya sedang di halaman scanner
+                if (typeof stopCamera === 'function') {
+                    try { stopCamera(); } catch (e) {}
+                }
+
+                // Tutup mobile drawer jika terbuka
+                if (window.Alpine && document.body._x_dataStack) {
+                    document.body._x_dataStack[0].mobileMenuOpen = false;
+                }
+
+                if (progressBar) {
+                    progressBar.style.opacity = '1';
+                    progressBar.style.width = '65%';
+                }
+
+                try {
+                    const response = await fetch(url, {
+                        headers: { 'X-Requested-With': 'SPA-Nav' },
+                        credentials: 'same-origin'
+                    });
+
+                    if (response.redirected && response.url.includes('page=login')) {
+                        window.location.href = response.url;
+                        return;
+                    }
+
+                    const html = await response.text();
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(html, 'text/html');
+
+                    const newMain = doc.querySelector('main');
+                    const curMain = document.querySelector('main');
+
+                    if (!newMain || !curMain) {
+                        window.location.href = url;
+                        return;
+                    }
+
+                    // Ganti konten <main> tanpa menyentuh <aside> sidebar
+                    curMain.replaceWith(newMain);
+                    newMain.scrollTop = 0;
+
+                    if (doc.title) {
+                        document.title = doc.title;
+                    }
+
+                    const finalUrl = response.url || url;
+                    if (pushHistory) {
+                        history.pushState({ spaUrl: finalUrl }, '', finalUrl);
+                    }
+
+                    updateSidebarActiveState(finalUrl);
+
+                    // Jalankan ulang inline script milik halaman tujuan (kecuali global script)
+                    const pageScripts = Array.from(doc.body.querySelectorAll('script')).filter(s => !s.hasAttribute('data-global-script'));
+                    pageScripts.forEach(oldScript => {
+                        const newScript = document.createElement('script');
+                        if (oldScript.src) {
+                            newScript.src = oldScript.src;
+                        } else {
+                            newScript.textContent = oldScript.textContent;
+                        }
+                        document.body.appendChild(newScript);
+                        newScript.remove();
+                    });
+
+                    if (window.Alpine) {
+                        Alpine.initTree(newMain);
+                    }
+                    if (window.lucide) {
+                        lucide.createIcons();
+                    }
+                } catch (err) {
+                    console.error('SPA navigation fallback:', err);
+                    window.location.href = url;
+                } finally {
+                    if (progressBar) {
+                        progressBar.style.width = '100%';
+                        setTimeout(() => {
+                            progressBar.style.opacity = '0';
+                            setTimeout(() => { progressBar.style.width = '0%'; }, 200);
+                        }, 150);
+                    }
+                }
+            }
+
+            // Intercept klik link internal
+            document.addEventListener('click', (e) => {
+                const link = e.target.closest('a');
+                if (!link) return;
+                if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                if (link.target === '_blank' || link.hasAttribute('download') || link.hasAttribute('data-no-spa')) return;
+
+                const href = link.getAttribute('href');
+                if (!href || href.startsWith('#') || href.startsWith('javascript:')) return;
+                if (href.includes('actions/') || href.includes('logout')) return;
+
+                // Hanya intercept URL internal aplikasi (index.php atau BASE_URL)
+                try {
+                    const targetUrl = new URL(link.href, window.location.origin);
+                    if (targetUrl.origin !== window.location.origin) return;
+                    if (!targetUrl.pathname.endsWith('index.php') && !targetUrl.pathname.endsWith('/')) return;
+                    if (targetUrl.searchParams.get('page') === 'login') return;
+
+                    e.preventDefault();
+                    navigateSpa(targetUrl.href, true);
+                } catch (err) {
+                    return;
+                }
+            });
+
+            // Handle tombol Back / Forward browser
+            window.addEventListener('popstate', () => {
+                navigateSpa(window.location.href, false);
+            });
+        })();
     </script>
 </body>
 </html>

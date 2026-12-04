@@ -74,15 +74,17 @@ $mutations = $stmtMutations->fetchAll();
                 <button type="button" onclick="window.print()" class="no-print inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50">
                     <i data-lucide="printer" class="h-4 w-4"></i> Cetak Dokumen
                 </button>
-                <a href="<?= BASE_URL ?>index.php?page=products_edit&id=<?= $product['id'] ?>" class="no-print inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50">
-                    <i data-lucide="edit-3" class="h-4 w-4 text-blue-600"></i> Edit
-                </a>
-                <a href="<?= BASE_URL ?>index.php?page=inbound_create&product_id=<?= $product['id'] ?>" class="no-print inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-700">
-                    <i data-lucide="plus" class="h-4 w-4"></i> Restock Masuk
-                </a>
-                <a href="<?= BASE_URL ?>index.php?page=outbound_create&product_id=<?= $product['id'] ?>" class="no-print inline-flex items-center gap-1.5 rounded-xl bg-crimson-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-crimson-700">
-                    <i data-lucide="minus" class="h-4 w-4"></i> Barang Keluar
-                </a>
+                <?php if (is_admin()): ?>
+                    <a href="<?= BASE_URL ?>index.php?page=products_edit&id=<?= $product['id'] ?>" class="no-print inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50">
+                        <i data-lucide="edit-3" class="h-4 w-4 text-blue-600"></i> Edit
+                    </a>
+                    <a href="<?= BASE_URL ?>index.php?page=inbound_create&product_id=<?= $product['id'] ?>" class="no-print inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-700">
+                        <i data-lucide="plus" class="h-4 w-4"></i> Request Masuk
+                    </a>
+                    <a href="<?= BASE_URL ?>index.php?page=outbound_create&product_id=<?= $product['id'] ?>" class="no-print inline-flex items-center gap-1.5 rounded-xl bg-crimson-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-crimson-700">
+                        <i data-lucide="minus" class="h-4 w-4"></i> Request Keluar
+                    </a>
+                <?php endif; ?>
             </div>
         </div>
 

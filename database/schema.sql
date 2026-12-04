@@ -3,6 +3,7 @@
 
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS notifications;
 DROP TABLE IF EXISTS stock_opname_items;
 DROP TABLE IF EXISTS stock_opnames;
 DROP TABLE IF EXISTS stock_mutations;
@@ -23,7 +24,7 @@ CREATE TABLE users (
     name VARCHAR(100) NOT NULL,
     email VARCHAR(100) NOT NULL UNIQUE,
     password VARCHAR(255) NOT NULL,
-    role ENUM('admin', 'petugas') NOT NULL DEFAULT 'petugas',
+    role ENUM('superadmin', 'gudang', 'petugas') NOT NULL DEFAULT 'petugas',
     phone VARCHAR(30) NULL,
     avatar VARCHAR(255) NULL,
     is_active TINYINT(1) NOT NULL DEFAULT 1,
@@ -105,18 +106,25 @@ CREATE TABLE transactions (
     id INT AUTO_INCREMENT PRIMARY KEY,
     transaction_no VARCHAR(50) NOT NULL UNIQUE,
     type ENUM('in', 'out') NOT NULL,
+    status ENUM('pending', 'completed', 'cancelled') NOT NULL DEFAULT 'pending',
     reason VARCHAR(50) NOT NULL,
     supplier_id INT NULL,
     destination VARCHAR(150) NULL,
     reference_no VARCHAR(100) NULL,
     transaction_date DATE NOT NULL,
     user_id INT NOT NULL,
+    requested_by INT NULL,
+    realized_by INT NULL,
+    realized_at TIMESTAMP NULL,
     total_items INT NOT NULL DEFAULT 0,
     total_amount DECIMAL(15,2) NOT NULL DEFAULT 0.00,
     notes TEXT NULL,
+    realization_notes TEXT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (supplier_id) REFERENCES suppliers(id) ON DELETE SET NULL,
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT,
+    FOREIGN KEY (requested_by) REFERENCES users(id) ON DELETE SET NULL,
+    FOREIGN KEY (realized_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE transaction_items (
@@ -125,10 +133,12 @@ CREATE TABLE transaction_items (
     product_id INT NOT NULL,
     batch_id INT NULL,
     location_id INT NULL,
-    qty INT NOT NULL,
+    requested_qty INT NOT NULL DEFAULT 0,
+    qty INT NOT NULL DEFAULT 0,
     unit_price DECIMAL(15,2) NOT NULL DEFAULT 0.00,
     subtotal DECIMAL(15,2) NOT NULL DEFAULT 0.00,
     expiry_date DATE NULL,
+    notes VARCHAR(255) NULL,
     FOREIGN KEY (transaction_id) REFERENCES transactions(id) ON DELETE CASCADE,
     FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
     FOREIGN KEY (batch_id) REFERENCES product_batches(id) ON DELETE SET NULL,
@@ -158,14 +168,18 @@ CREATE TABLE stock_opnames (
     opname_no VARCHAR(50) NOT NULL UNIQUE,
     audit_date DATE NOT NULL,
     user_id INT NOT NULL,
-    status ENUM('draft', 'completed', 'cancelled') NOT NULL DEFAULT 'draft',
+    requested_by INT NULL,
+    realized_by INT NULL,
+    status ENUM('pending', 'draft', 'submitted', 'completed', 'cancelled') NOT NULL DEFAULT 'draft',
     total_items INT NOT NULL DEFAULT 0,
     total_variance_qty INT NOT NULL DEFAULT 0,
     total_variance_value DECIMAL(15,2) NOT NULL DEFAULT 0.00,
     notes TEXT NULL,
     completed_at TIMESTAMP NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT,
+    FOREIGN KEY (requested_by) REFERENCES users(id) ON DELETE SET NULL,
+    FOREIGN KEY (realized_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE stock_opname_items (
@@ -188,6 +202,20 @@ CREATE TABLE stock_opname_items (
 CREATE TABLE settings (
     setting_key VARCHAR(50) PRIMARY KEY,
     setting_value TEXT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE notifications (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    target_role ENUM('superadmin', 'gudang', 'petugas') NOT NULL,
+    target_user_id INT NULL,
+    transaction_id INT NULL,
+    title VARCHAR(150) NOT NULL,
+    message TEXT NOT NULL,
+    detail_payload TEXT NULL,
+    is_read TINYINT(1) NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (target_user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (transaction_id) REFERENCES transactions(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 SET FOREIGN_KEY_CHECKS = 1;

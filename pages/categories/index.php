@@ -9,8 +9,11 @@ $search = sanitize($_GET['q'] ?? '');
 $where = ["1=1"];
 $params = [];
 if (!empty($search)) {
-    $where[] = "(c.name LIKE :q OR c.code LIKE :q OR c.description LIKE :q)";
-    $params['q'] = "%{$search}%";
+    $where[] = "(c.name LIKE :q1 OR c.code LIKE :q2 OR c.description LIKE :q3)";
+    $likeQ = "%{$search}%";
+    $params['q1'] = $likeQ;
+    $params['q2'] = $likeQ;
+    $params['q3'] = $likeQ;
 }
 
 $sql = "
@@ -33,10 +36,10 @@ if ($stmt) {
 }
 ?>
 
-<div class="flex-1 flex overflow-hidden" x-data="{ addModalOpen: false, editModalOpen: false, editData: {}, selectedColor: '#ea580c' }">
+<div class="flex-1 flex overflow-hidden">
     <?php require_once __DIR__ . '/../../includes/sidebar.php'; ?>
 
-    <main class="flex-1 overflow-y-auto md:ml-64 p-4 sm:p-6 lg:p-8 pb-24 md:pb-8">
+    <main class="flex-1 overflow-y-auto md:ml-64 p-4 sm:p-6 lg:p-8 pb-24 md:pb-8" x-data="{ addModalOpen: false, editModalOpen: false, editData: {}, selectedColor: '#ea580c' }">
         
         <!-- Header & Action Button -->
         <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -54,6 +57,7 @@ if ($stmt) {
                 </p>
             </div>
 
+            <?php if (is_admin()): ?>
             <div class="flex flex-wrap items-center gap-2">
                 <button 
                     type="button" 
@@ -64,6 +68,7 @@ if ($stmt) {
                     <span>Tambah Kategori Baru</span>
                 </button>
             </div>
+            <?php endif; ?>
         </div>
 
         <!-- Filter Search Bar -->

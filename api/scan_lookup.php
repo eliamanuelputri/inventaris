@@ -37,10 +37,10 @@ if ($method === 'GET') {
         LEFT JOIN categories c ON p.category_id = c.id
         LEFT JOIN units u ON p.unit_id = u.id
         LEFT JOIN locations l ON p.location_id = l.id
-        WHERE p.sku = :code OR p.barcode = :code
+        WHERE p.sku = :code1 OR p.barcode = :code2
         LIMIT 1
     ");
-    $stmt->execute(['code' => $code]);
+    $stmt->execute(['code1' => $code, 'code2' => $code]);
     $prod = $stmt->fetch();
 
     if (!$prod) {
@@ -52,10 +52,11 @@ if ($method === 'GET') {
             LEFT JOIN categories c ON p.category_id = c.id
             LEFT JOIN units u ON p.unit_id = u.id
             LEFT JOIN locations l ON p.location_id = l.id
-            WHERE p.name LIKE :q OR p.sku LIKE :q OR p.barcode LIKE :q
+            WHERE p.name LIKE :q1 OR p.sku LIKE :q2 OR p.barcode LIKE :q3
             LIMIT 1
         ");
-        $stmtLike->execute(['q' => "%{$code}%"]);
+        $likeVal = "%{$code}%";
+        $stmtLike->execute(['q1' => $likeVal, 'q2' => $likeVal, 'q3' => $likeVal]);
         $prod = $stmtLike->fetch();
     }
 
@@ -97,6 +98,17 @@ if ($method === 'GET') {
         ? UPLOAD_URL . 'products/' . $prod['image']
         : null;
 
+    // Ambil request pending yang melibatkan produk ini
+    $stmtPending = $pdo->prepare("
+        SELECT t.id, t.transaction_no, t.type, ti.requested_qty
+        FROM transaction_items ti
+        JOIN transactions t ON ti.transaction_id = t.id
+        WHERE ti.product_id = :pid AND t.status = 'pending'
+        ORDER BY t.created_at DESC LIMIT 3
+    ");
+    $stmtPending->execute(['pid' => $prod['id']]);
+    $pendingRequests = $stmtPending->fetchAll();
+
     echo json_encode([
         'success' => true,
         'product' => [
@@ -105,7 +117,7 @@ if ($method === 'GET') {
             'barcode' => $prod['barcode'],
             'name' => $prod['name'],
             'category_name' => $prod['category_name'] ?? 'Umum',
-            'unit_symbol' => $prod['unit_symbol'] ?? 'Unit',
+            'unit_symbol' => $prod['unit_symbol'] ?? 'Pcs',
             'rack_code' => $prod['rack_code'] ?? 'Belum Ditata',
             'warehouse_name' => $prod['warehouse_name'] ?? 'Gudang Utama',
             'purchase_price' => (float)$prod['purchase_price'],
@@ -119,7 +131,8 @@ if ($method === 'GET') {
             'track_expiry' => (bool)$prod['track_expiry']
         ],
         'forecast' => $forecast,
-        'batches' => $batchList
+        'batches' => $batchList,
+        'pending_requests' => $pendingRequests
     ]);
     exit;
 }
@@ -154,16 +167,19 @@ if ($method === 'POST') {
             }
             $newStock = $prod['current_stock'] - $qty;
             $trxNo = generate_trx_no('out');
+            $usedBatchId = deduct_product_batches_fefo($pdo, $productId, $qty);
 
             // Simpan Transaksi Keluar
             $stmtTrx = $pdo->prepare("
-                INSERT INTO transactions (transaction_no, type, reason, destination, reference_no, transaction_date, user_id, total_items, total_amount, notes)
-                VALUES (:no, 'out', 'pemakaian_internal', 'Scan Barcode Cepat', 'SCAN-QUICK', CURDATE(), :uid, :items, :amt, :notes)
+                INSERT INTO transactions (transaction_no, type, status, reason, destination, reference_no, transaction_date, user_id, requested_by, realized_by, realized_at, total_items, total_amount, notes)
+                VALUES (:no, 'out', 'completed', 'pemakaian_internal', 'Scan Barcode Cepat', 'SCAN-QUICK', CURDATE(), :uid, :req, :real, NOW(), :items, :amt, :notes)
             ");
             $price = ($prod['selling_price'] > 0) ? $prod['selling_price'] : $prod['purchase_price'];
             $stmtTrx->execute([
                 'no' => $trxNo,
                 'uid' => $userId,
+                'req' => $userId,
+                'real' => $userId,
                 'items' => $qty,
                 'amt' => $qty * $price,
                 'notes' => $notes
@@ -171,15 +187,15 @@ if ($method === 'POST') {
             $trxId = $pdo->lastInsertId();
 
             $stmtIt = $pdo->prepare("
-                INSERT INTO transaction_items (transaction_id, product_id, qty, unit_price, subtotal)
-                VALUES (:tid, :pid, :qty, :pr, :sub)
+                INSERT INTO transaction_items (transaction_id, product_id, batch_id, requested_qty, qty, unit_price, subtotal)
+                VALUES (:tid, :pid, :bid, :rqty, :qty, :pr, :sub)
             ");
-            $stmtIt->execute(['tid' => $trxId, 'pid' => $productId, 'qty' => $qty, 'pr' => $price, 'sub' => $qty * $price]);
+            $stmtIt->execute(['tid' => $trxId, 'pid' => $productId, 'bid' => $usedBatchId, 'rqty' => $qty, 'qty' => $qty, 'pr' => $price, 'sub' => $qty * $price]);
 
             $stmtUp = $pdo->prepare("UPDATE products SET current_stock = :ns WHERE id = :id");
             $stmtUp->execute(['ns' => $newStock, 'id' => $productId]);
 
-            record_stock_mutation($pdo, $productId, null, $prod['location_id'], 'barang_keluar', $trxNo, 0, $qty, $newStock, $notes, $userId);
+            record_stock_mutation($pdo, $productId, $usedBatchId, $prod['location_id'], 'barang_keluar', $trxNo, 0, $qty, $newStock, $notes, $userId);
 
             $msg = "Berhasil mengeluarkan {$qty} unit '{$prod['name']}'. Sisa stok: {$newStock} unit.";
 
@@ -188,13 +204,15 @@ if ($method === 'POST') {
             $trxNo = generate_trx_no('in');
 
             $stmtTrx = $pdo->prepare("
-                INSERT INTO transactions (transaction_no, type, reason, reference_no, transaction_date, user_id, total_items, total_amount, notes)
-                VALUES (:no, 'in', 'pembelian', 'SCAN-RESTOCK', CURDATE(), :uid, :items, :amt, :notes)
+                INSERT INTO transactions (transaction_no, type, status, reason, reference_no, transaction_date, user_id, requested_by, realized_by, realized_at, total_items, total_amount, notes)
+                VALUES (:no, 'in', 'completed', 'pembelian', 'SCAN-RESTOCK', CURDATE(), :uid, :req, :real, NOW(), :items, :amt, :notes)
             ");
             $price = $prod['purchase_price'];
             $stmtTrx->execute([
                 'no' => $trxNo,
                 'uid' => $userId,
+                'req' => $userId,
+                'real' => $userId,
                 'items' => $qty,
                 'amt' => $qty * $price,
                 'notes' => $notes
@@ -202,10 +220,10 @@ if ($method === 'POST') {
             $trxId = $pdo->lastInsertId();
 
             $stmtIt = $pdo->prepare("
-                INSERT INTO transaction_items (transaction_id, product_id, qty, unit_price, subtotal)
-                VALUES (:tid, :pid, :qty, :pr, :sub)
+                INSERT INTO transaction_items (transaction_id, product_id, requested_qty, qty, unit_price, subtotal)
+                VALUES (:tid, :pid, :rqty, :qty, :pr, :sub)
             ");
-            $stmtIt->execute(['tid' => $trxId, 'pid' => $productId, 'qty' => $qty, 'pr' => $price, 'sub' => $qty * $price]);
+            $stmtIt->execute(['tid' => $trxId, 'pid' => $productId, 'rqty' => $qty, 'qty' => $qty, 'pr' => $price, 'sub' => $qty * $price]);
 
             $stmtUp = $pdo->prepare("UPDATE products SET current_stock = :ns WHERE id = :id");
             $stmtUp->execute(['ns' => $newStock, 'id' => $productId]);

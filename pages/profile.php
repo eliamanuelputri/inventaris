@@ -34,8 +34,8 @@ $userData = $stmt->fetch();
                 <div>
                     <h2 class="text-lg font-bold text-slate-900"><?= sanitize($userData['name']) ?></h2>
                     <p class="text-xs text-slate-400">@<?= sanitize($userData['username']) ?> &bull; 
-                        <span class="font-bold uppercase <?= $userData['role'] === 'admin' ? 'text-brand-600' : 'text-blue-600' ?>">
-                            <?= $userData['role'] === 'admin' ? 'Administrator (Pemilik)' : 'Petugas Gudang' ?>
+                        <span class="font-bold uppercase <?= is_superadmin() ? 'text-brand-600' : (is_gudang() ? 'text-emerald-600' : 'text-blue-600') ?>">
+                            <?= is_superadmin() ? 'Superadmin (Pemilik)' : (is_gudang() ? 'Bagian Gudang' : 'Petugas / Agen') ?>
                         </span>
                     </p>
                 </div>

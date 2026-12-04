@@ -8,10 +8,10 @@ $pdo = db();
 $users = $pdo ? $pdo->query("SELECT * FROM users ORDER BY role ASC, name ASC")->fetchAll() : [];
 ?>
 
-<div class="flex-1 flex overflow-hidden" x-data="{ addModalOpen: false, editModalOpen: false, editData: {} }">
+<div class="flex-1 flex overflow-hidden">
     <?php require_once __DIR__ . '/../../includes/sidebar.php'; ?>
 
-    <main class="flex-1 overflow-y-auto md:ml-64 p-4 sm:p-6 lg:p-8 pb-24 md:pb-8">
+    <main class="flex-1 overflow-y-auto md:ml-64 p-4 sm:p-6 lg:p-8 pb-24 md:pb-8" x-data="{ addModalOpen: false, editModalOpen: false, editData: {} }">
         
         <!-- Header -->
         <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -70,13 +70,17 @@ $users = $pdo ? $pdo->query("SELECT * FROM users ORDER BY role ASC, name ASC")->
                                     <div class="text-[10px] text-slate-400"><?= sanitize($u['phone'] ?: '-') ?></div>
                                 </td>
                                 <td class="px-4 py-3 text-center">
-                                    <?php if ($u['role'] === 'admin'): ?>
+                                    <?php if ($u['role'] === 'superadmin' || $u['role'] === 'admin'): ?>
                                         <span class="rounded-full bg-brand-100 px-2.5 py-0.5 text-[10px] font-bold text-brand-800">
-                                            👑 Admin (Pemilik)
+                                            👑 Superadmin
+                                        </span>
+                                    <?php elseif ($u['role'] === 'gudang'): ?>
+                                        <span class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                                            🏭 Bagian Gudang
                                         </span>
                                     <?php else: ?>
                                         <span class="rounded-full bg-blue-100 px-2.5 py-0.5 text-[10px] font-bold text-blue-800">
-                                            📦 Petugas Gudang
+                                            📦 Petugas / Agen
                                         </span>
                                     <?php endif; ?>
                                 </td>
@@ -143,8 +147,9 @@ $users = $pdo ? $pdo->query("SELECT * FROM users ORDER BY role ASC, name ASC")->
                             <div>
                                 <label class="block font-bold text-slate-700 mb-1">Role / Hak Akses</label>
                                 <select name="role" class="w-full rounded-xl border border-slate-200 py-2 px-3 text-xs font-bold text-slate-800">
-                                    <option value="petugas">Petugas Gudang</option>
-                                    <option value="admin">Admin (Pemilik)</option>
+                                    <option value="petugas">Petugas / Agen</option>
+                                    <option value="gudang">Bagian Gudang</option>
+                                    <option value="superadmin">Superadmin (Pemilik)</option>
                                 </select>
                             </div>
                         </div>
@@ -196,8 +201,9 @@ $users = $pdo ? $pdo->query("SELECT * FROM users ORDER BY role ASC, name ASC")->
                             <div>
                                 <label class="block font-bold text-slate-700 mb-1">Role / Hak Akses</label>
                                 <select name="role" :value="editData.role" class="w-full rounded-xl border border-slate-200 py-2 px-3 text-xs font-bold text-slate-800">
-                                    <option value="petugas">Petugas Gudang</option>
-                                    <option value="admin">Admin (Pemilik)</option>
+                                    <option value="petugas">Petugas / Agen</option>
+                                    <option value="gudang">Bagian Gudang</option>
+                                    <option value="superadmin">Superadmin (Pemilik)</option>
                                 </select>
                             </div>
                         </div>

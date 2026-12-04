@@ -82,8 +82,21 @@ function is_logged_in(): bool {
     return !empty($_SESSION['user']['id']);
 }
 
+function is_superadmin(): bool {
+    $role = $_SESSION['user']['role'] ?? '';
+    return is_logged_in() && ($role === 'superadmin' || $role === 'admin');
+}
+
 function is_admin(): bool {
-    return is_logged_in() && ($_SESSION['user']['role'] ?? '') === 'admin';
+    return is_superadmin();
+}
+
+function is_gudang(): bool {
+    return is_logged_in() && ($_SESSION['user']['role'] ?? '') === 'gudang';
+}
+
+function is_petugas(): bool {
+    return is_logged_in() && ($_SESSION['user']['role'] ?? '') === 'petugas';
 }
 
 function require_login(): void {
@@ -96,11 +109,43 @@ function require_login(): void {
 
 function require_admin(): void {
     require_login();
-    if (!is_admin()) {
-        flash_set('error', 'Akses ditolak. Fitur ini hanya dapat dikelola oleh Admin/Pemilik.');
+    if (!is_superadmin()) {
+        flash_set('error', 'Akses ditolak. Fitur ini hanya dapat dikelola oleh Superadmin.');
         header('Location: ' . BASE_URL . 'index.php?page=dashboard');
         exit;
     }
+}
+
+function require_gudang(): void {
+    require_login();
+    if (!is_gudang() && !is_superadmin()) {
+        flash_set('error', 'Akses ditolak. Fitur ini khusus Bagian Gudang atau Superadmin.');
+        header('Location: ' . BASE_URL . 'index.php?page=dashboard');
+        exit;
+    }
+}
+
+function create_notification(
+    PDO $pdo,
+    string $targetRole,
+    ?int $targetUserId,
+    ?int $trxId,
+    string $title,
+    string $message,
+    ?array $detailPayload = null
+): void {
+    $stmt = $pdo->prepare("
+        INSERT INTO notifications (target_role, target_user_id, transaction_id, title, message, detail_payload)
+        VALUES (:role, :uid, :tid, :title, :msg, :payload)
+    ");
+    $stmt->execute([
+        'role' => $targetRole,
+        'uid' => $targetUserId,
+        'tid' => $trxId,
+        'title' => $title,
+        'msg' => $message,
+        'payload' => $detailPayload ? json_encode($detailPayload) : null
+    ]);
 }
 
 /**
@@ -143,13 +188,14 @@ function calculate_product_forecast(int $productId, int $currentStock, int $minS
         ];
     }
 
-    // Ambil total pengeluaran barang dalam 30 hari terakhir
+    // Ambil total pengeluaran barang yang sudah terealisasi dalam 30 hari terakhir
     $stmt = $pdo->prepare("
         SELECT COALESCE(SUM(ti.qty), 0) AS total_out
         FROM transaction_items ti
         INNER JOIN transactions t ON ti.transaction_id = t.id
         WHERE ti.product_id = :product_id 
           AND t.type = 'out'
+          AND t.status = 'completed'
           AND t.transaction_date >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)
     ");
     $stmt->execute(['product_id' => $productId]);
@@ -272,5 +318,53 @@ function record_stock_mutation(
         'notes' => $notes,
         'user_id' => $uid
     ]);
+}
+
+/**
+ * Pengurangan stok batch otomatis berdasarkan FEFO (First Expired, First Out)
+ * Mengembalikan ID batch utama yang terpotong (jika ada).
+ */
+function deduct_product_batches_fefo(PDO $pdo, int $productId, int $qty, ?int $preferredBatchId = null): ?int {
+    if ($qty <= 0) return null;
+
+    if ($preferredBatchId) {
+        $stmtB = $pdo->prepare("SELECT id, current_qty FROM product_batches WHERE id = :id AND product_id = :pid FOR UPDATE");
+        $stmtB->execute(['id' => $preferredBatchId, 'pid' => $productId]);
+        $batch = $stmtB->fetch();
+        if ($batch && $batch['current_qty'] > 0) {
+            $deduct = min($qty, (int)$batch['current_qty']);
+            $pdo->prepare("UPDATE product_batches SET current_qty = current_qty - :d WHERE id = :id")
+                ->execute(['d' => $deduct, 'id' => $preferredBatchId]);
+            $qty -= $deduct;
+            if ($qty <= 0) {
+                return $preferredBatchId;
+            }
+        }
+    }
+
+    // Potong batch yang tersisa urut dari yang paling cepat kedaluwarsa (FEFO)
+    $stmtList = $pdo->prepare("
+        SELECT id, current_qty 
+        FROM product_batches 
+        WHERE product_id = :pid AND current_qty > 0 
+        ORDER BY CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END, expiry_date ASC, id ASC 
+        FOR UPDATE
+    ");
+    $stmtList->execute(['pid' => $productId]);
+    $batches = $stmtList->fetchAll();
+
+    $firstBatchId = $preferredBatchId;
+    foreach ($batches as $b) {
+        if ($qty <= 0) break;
+        $deduct = min($qty, (int)$b['current_qty']);
+        $pdo->prepare("UPDATE product_batches SET current_qty = current_qty - :d WHERE id = :id")
+            ->execute(['d' => $deduct, 'id' => $b['id']]);
+        if (!$firstBatchId) {
+            $firstBatchId = (int)$b['id'];
+        }
+        $qty -= $deduct;
+    }
+
+    return $firstBatchId;
 }
 

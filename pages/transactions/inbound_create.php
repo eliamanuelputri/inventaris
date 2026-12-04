@@ -1,6 +1,7 @@
 <?php
-$pageTitle = 'Catat Barang Masuk - ' . APP_NAME;
+$pageTitle = 'Catat Barang Masuk Gudang - ' . APP_NAME;
 require_once __DIR__ . '/../../includes/header.php';
+require_gudang(); // Bagian Gudang & Superadmin
 require_once __DIR__ . '/../../includes/navbar.php';
 
 $pdo = db();
@@ -24,10 +25,10 @@ $presetProductId = (int)($_GET['product_id'] ?? 0);
                 <span class="text-slate-600 font-semibold">Form Transaksi Baru</span>
             </div>
             <h1 class="text-2xl font-black tracking-tight text-slate-900">
-                Pencatatan Barang Masuk (Pembelian)
+                Buat Request Barang Masuk (Pembelian)
             </h1>
             <p class="text-xs text-slate-500 mt-1">
-                Input tanda terima barang, tentukan nomor batch & tanggal kedaluwarsa untuk menambah stok otomatis.
+                Admin membuat permintaan penerimaan barang untuk direalisasikan oleh Petugas Lapangan (atau centang Realisasi Langsung jika darurat).
             </p>
         </div>
 
@@ -108,14 +109,24 @@ $presetProductId = (int)($_GET['product_id'] ?? 0);
                 </div>
             </div>
 
-            <!-- Submit Button -->
-            <div class="flex items-center justify-end gap-3 pt-2">
-                <a href="<?= BASE_URL ?>index.php?page=inbound" class="rounded-xl border border-slate-200 bg-white py-2.5 px-5 text-xs font-bold text-slate-600 hover:bg-slate-50 transition">
-                    Batal
-                </a>
-                <button type="submit" class="rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 py-2.5 px-7 text-xs font-bold text-white shadow-lg shadow-emerald-500/25 hover:from-emerald-700 hover:to-teal-800 transition">
-                    Simpan & Tambah Stok Masuk
-                </button>
+            <!-- Submit Button & Mode Realisasi -->
+            <div class="rounded-2xl bg-orange-50/70 border border-orange-200/80 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <label class="flex items-start gap-2.5 cursor-pointer">
+                    <input type="checkbox" name="realize_now" value="1" class="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500">
+                    <div class="text-xs">
+                        <span class="font-bold text-slate-900">Realisasi Langsung Sekarang (Mode Darurat / Tanpa Tunggu Petugas)</span>
+                        <span class="block text-[11px] text-slate-500">Jika tidak dicentang, request akan berstatus <strong>Pending</strong> dan menunggu realisasi fisik oleh Petugas Lapangan.</span>
+                    </div>
+                </label>
+
+                <div class="flex items-center justify-end gap-3 shrink-0">
+                    <a href="<?= BASE_URL ?>index.php?page=inbound" class="rounded-xl border border-slate-200 bg-white py-2.5 px-5 text-xs font-bold text-slate-600 hover:bg-slate-50 transition">
+                        Batal
+                    </a>
+                    <button type="submit" class="rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 py-2.5 px-7 text-xs font-bold text-white shadow-lg shadow-emerald-500/25 hover:from-emerald-700 hover:to-teal-800 transition">
+                        Kirim Request Masuk
+                    </button>
+                </div>
             </div>
 
         </form>
@@ -124,9 +135,9 @@ $presetProductId = (int)($_GET['product_id'] ?? 0);
 </div>
 
 <script>
-const productsData = <?= json_encode($products) ?>;
-const locationsData = <?= json_encode($locations) ?>;
-let rowIndex = 0;
+var productsData = <?= json_encode($products) ?>;
+var locationsData = <?= json_encode($locations) ?>;
+var rowIndex = 0;
 
 function addRow(presetPid = 0) {
     const tbody = document.getElementById('items-body');
@@ -244,9 +255,11 @@ function calculateTotals() {
 }
 
 // Inisialisasi baris pertama saat form dibuka
-document.addEventListener('DOMContentLoaded', () => {
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => addRow(<?= $presetProductId ?>));
+} else {
     addRow(<?= $presetProductId ?>);
-});
+}
 </script>
 
 <?php require_once __DIR__ . '/../../includes/footer.php'; ?>

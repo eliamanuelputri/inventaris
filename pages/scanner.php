@@ -170,6 +170,15 @@ $sampleProducts = $pdo ? $pdo->query("SELECT sku, barcode, name FROM products LI
                         <div id="res-expiry-list" class="space-y-1 text-[11px]"></div>
                     </div>
 
+                    <!-- Pending Requests Section (Tugas Realisasi untuk Barang Ini) -->
+                    <div id="res-pending-section" class="hidden p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                        <div class="flex items-center gap-2 font-bold mb-1.5">
+                            <i data-lucide="clipboard-list" class="h-4 w-4 text-amber-600"></i>
+                            <span>Request Admin yang Menunggu Realisasi:</span>
+                        </div>
+                        <div id="res-pending-list" class="space-y-1.5 text-[11px]"></div>
+                    </div>
+
                     <!-- Kotak Aksi Cepat Transaksi (Quick In / Quick Out) -->
                     <div class="rounded-2xl bg-slate-50 p-4 border border-slate-200/80 space-y-3">
                         <div class="flex items-center justify-between">
@@ -229,8 +238,8 @@ $sampleProducts = $pdo ? $pdo->query("SELECT sku, barcode, name FROM products LI
 </div>
 
 <script>
-let pageScanner = null;
-let currentScannedProductId = null;
+var pageScanner = null;
+var currentScannedProductId = null;
 
 // Audio beep feedback
 function playBeep() {
@@ -364,6 +373,25 @@ function renderProductCard(data) {
         expSec.classList.add('hidden');
     }
 
+    // Pending Requests Section
+    const pendSec = document.getElementById('res-pending-section');
+    const pendList = document.getElementById('res-pending-list');
+    if (data.pending_requests && data.pending_requests.length > 0) {
+        pendSec.classList.remove('hidden');
+        pendList.innerHTML = '';
+        data.pending_requests.forEach(req => {
+            const isIn = req.type === 'in';
+            const url = '<?= BASE_URL ?>index.php?page=' + (isIn ? 'inbound_realize' : 'outbound_realize') + '&id=' + req.id;
+            const badge = isIn ? '<span class="bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-bold">MASUK</span>' : '<span class="bg-red-100 text-crimson-700 px-1.5 py-0.5 rounded font-bold">KELUAR</span>';
+            pendList.innerHTML += `<div class="flex items-center justify-between bg-white p-2 rounded-xl border border-amber-100">
+                <div><span class="font-mono font-bold">${req.transaction_no}</span> ${badge} <span class="text-slate-500">(${req.requested_qty} ${p.unit_symbol})</span></div>
+                <a href="${url}" class="rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-bold px-2.5 py-1 text-[10px]">Realisasi &rarr;</a>
+            </div>`;
+        });
+    } else {
+        pendSec.classList.add('hidden');
+    }
+
     document.getElementById('res-detail-link').href = '<?= BASE_URL ?>index.php?page=products_detail&id=' + p.id;
     document.getElementById('quick-feedback').classList.add('hidden');
 
@@ -418,9 +446,11 @@ function resetScannerView() {
     currentScannedProductId = null;
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => startCamera());
+} else {
     startCamera();
-});
+}
 </script>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

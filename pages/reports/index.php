@@ -1,6 +1,7 @@
 <?php
 $pageTitle = 'Laporan & Unduh Data - ' . APP_NAME;
 require_once __DIR__ . '/../../includes/header.php';
+require_admin();
 require_once __DIR__ . '/../../includes/navbar.php';
 
 $pdo = db();
@@ -35,7 +36,7 @@ if ($pdo) {
             JOIN products p ON ti.product_id = p.id
             LEFT JOIN suppliers s ON t.supplier_id = s.id
             LEFT JOIN units u ON p.unit_id = u.id
-            WHERE t.type = 'in' AND t.transaction_date BETWEEN :sdate AND :edate
+            WHERE t.type = 'in' AND t.status = 'completed' AND t.transaction_date BETWEEN :sdate AND :edate
             ORDER BY t.transaction_date DESC, t.id DESC
         ");
         $stmt->execute(['sdate' => $startDate, 'edate' => $endDate]);
@@ -50,7 +51,7 @@ if ($pdo) {
             JOIN transactions t ON ti.transaction_id = t.id
             JOIN products p ON ti.product_id = p.id
             LEFT JOIN units u ON p.unit_id = u.id
-            WHERE t.type = 'out' AND t.transaction_date BETWEEN :sdate AND :edate
+            WHERE t.type = 'out' AND t.status = 'completed' AND t.transaction_date BETWEEN :sdate AND :edate
             ORDER BY t.transaction_date DESC, t.id DESC
         ");
         $stmt->execute(['sdate' => $startDate, 'edate' => $endDate]);

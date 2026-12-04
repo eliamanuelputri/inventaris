@@ -18,8 +18,11 @@ $where = ["1=1"];
 $params = [];
 
 if (!empty($search)) {
-    $where[] = "(p.name LIKE :q OR p.sku LIKE :q OR p.barcode LIKE :q)";
-    $params['q'] = "%{$search}%";
+    $where[] = "(p.name LIKE :q1 OR p.sku LIKE :q2 OR p.barcode LIKE :q3)";
+    $likeQ = "%{$search}%";
+    $params['q1'] = $likeQ;
+    $params['q2'] = $likeQ;
+    $params['q3'] = $likeQ;
 }
 
 if ($catFilter > 0) {
@@ -53,10 +56,10 @@ $stmt->execute($params);
 $products = $stmt->fetchAll();
 ?>
 
-<div class="flex-1 flex overflow-hidden" x-data="{ viewMode: localStorage.getItem('inventa_view') || 'grid' }">
+<div class="flex-1 flex overflow-hidden">
     <?php require_once __DIR__ . '/../../includes/sidebar.php'; ?>
 
-    <main class="flex-1 overflow-y-auto md:ml-64 p-4 sm:p-6 lg:p-8 pb-24 md:pb-8">
+    <main class="flex-1 overflow-y-auto md:ml-64 p-4 sm:p-6 lg:p-8 pb-24 md:pb-8" x-data="{ viewMode: localStorage.getItem('inventa_view') || 'grid' }">
         
         <!-- Header & Action Controls -->
         <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -104,14 +107,16 @@ $products = $stmt->fetchAll();
                     <span>Export Excel</span>
                 </button>
 
-                <!-- Tombol Tambah Barang Baru -->
-                <a 
-                    href="<?= BASE_URL ?>index.php?page=products_create" 
-                    class="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-brand-600 to-crimson-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-md shadow-brand-500/20 hover:from-brand-700 hover:to-crimson-700 transition"
-                >
-                    <i data-lucide="plus" class="h-4 w-4"></i>
-                    <span>Tambah Barang</span>
-                </a>
+                <?php if (is_admin()): ?>
+                    <!-- Tombol Tambah Barang Baru (Admin) -->
+                    <a 
+                        href="<?= BASE_URL ?>index.php?page=products_create" 
+                        class="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-brand-600 to-crimson-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-md shadow-brand-500/20 hover:from-brand-700 hover:to-crimson-700 transition"
+                    >
+                        <i data-lucide="plus" class="h-4 w-4"></i>
+                        <span>Tambah Barang</span>
+                    </a>
+                <?php endif; ?>
             </div>
         </div>
 
@@ -284,9 +289,11 @@ $products = $stmt->fetchAll();
                             <a href="<?= BASE_URL ?>index.php?page=products_detail&id=<?= $p['id'] ?>" class="flex-1 rounded-xl bg-slate-100 py-1.5 text-center text-xs font-semibold text-slate-700 hover:bg-brand-50 hover:text-brand-600 transition">
                                 Detail
                             </a>
-                            <a href="<?= BASE_URL ?>index.php?page=products_edit&id=<?= $p['id'] ?>" class="rounded-xl border border-slate-200 p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-50 transition" title="Edit Barang">
-                                <i data-lucide="edit-3" class="h-4 w-4"></i>
-                            </a>
+                            <?php if (is_admin()): ?>
+                                <a href="<?= BASE_URL ?>index.php?page=products_edit&id=<?= $p['id'] ?>" class="rounded-xl border border-slate-200 p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-50 transition" title="Edit Barang">
+                                    <i data-lucide="edit-3" class="h-4 w-4"></i>
+                                </a>
+                            <?php endif; ?>
                         </div>
                     </div>
                 <?php endforeach; ?>
@@ -366,10 +373,10 @@ $products = $stmt->fetchAll();
                                             <a href="<?= BASE_URL ?>index.php?page=products_detail&id=<?= $p['id'] ?>" class="rounded-lg p-1.5 text-slate-400 hover:text-brand-600 hover:bg-slate-100" title="Lihat Detail">
                                                 <i data-lucide="eye" class="h-4 w-4"></i>
                                             </a>
-                                            <a href="<?= BASE_URL ?>index.php?page=products_edit&id=<?= $p['id'] ?>" class="rounded-lg p-1.5 text-slate-400 hover:text-blue-600 hover:bg-slate-100" title="Edit">
-                                                <i data-lucide="edit-3" class="h-4 w-4"></i>
-                                            </a>
                                             <?php if (is_admin()): ?>
+                                                <a href="<?= BASE_URL ?>index.php?page=products_edit&id=<?= $p['id'] ?>" class="rounded-lg p-1.5 text-slate-400 hover:text-blue-600 hover:bg-slate-100" title="Edit">
+                                                    <i data-lucide="edit-3" class="h-4 w-4"></i>
+                                                </a>
                                                 <a 
                                                     href="<?= BASE_URL ?>actions/product_action.php?action=delete&id=<?= $p['id'] ?>" 
                                                     onclick="return confirm('Yakin ingin menghapus barang ini? Riwayat mutasi terkait akan terhapus.')" 

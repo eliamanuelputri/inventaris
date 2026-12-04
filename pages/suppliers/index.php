@@ -9,8 +9,12 @@ $search = sanitize($_GET['q'] ?? '');
 $where = ["1=1"];
 $params = [];
 if (!empty($search)) {
-    $where[] = "(s.name LIKE :q OR s.code LIKE :q OR s.contact_person LIKE :q OR s.phone LIKE :q)";
-    $params['q'] = "%{$search}%";
+    $where[] = "(s.name LIKE :q1 OR s.code LIKE :q2 OR s.contact_person LIKE :q3 OR s.phone LIKE :q4)";
+    $likeQ = "%{$search}%";
+    $params['q1'] = $likeQ;
+    $params['q2'] = $likeQ;
+    $params['q3'] = $likeQ;
+    $params['q4'] = $likeQ;
 }
 
 $sql = "
@@ -28,10 +32,10 @@ $stmt->execute($params);
 $suppliers = $stmt->fetchAll();
 ?>
 
-<div class="flex-1 flex overflow-hidden" x-data="{ addModalOpen: false, editModalOpen: false, editData: {} }">
+<div class="flex-1 flex overflow-hidden">
     <?php require_once __DIR__ . '/../../includes/sidebar.php'; ?>
 
-    <main class="flex-1 overflow-y-auto md:ml-64 p-4 sm:p-6 lg:p-8 pb-24 md:pb-8">
+    <main class="flex-1 overflow-y-auto md:ml-64 p-4 sm:p-6 lg:p-8 pb-24 md:pb-8" x-data="{ addModalOpen: false, editModalOpen: false, editData: {} }">
         
         <!-- Header -->
         <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -44,6 +48,7 @@ $suppliers = $stmt->fetchAll();
                 </p>
             </div>
 
+            <?php if (is_admin()): ?>
             <div class="flex flex-wrap items-center gap-2">
                 <button 
                     type="button" 
@@ -54,6 +59,7 @@ $suppliers = $stmt->fetchAll();
                     <span>Tambah Supplier</span>
                 </button>
             </div>
+            <?php endif; ?>
         </div>
 
         <!-- Supplier Cards Grid -->

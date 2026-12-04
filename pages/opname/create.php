@@ -76,7 +76,7 @@ $products = $stmtP->fetchAll();
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                     <div>
                         <h3 class="text-xs font-bold uppercase tracking-wider text-slate-900">Pencocokan Stok Fisik vs Sistem</h3>
-                        <p class="text-[11px] text-slate-400">Ketik jumlah fisik hasil hitung. Jika selisih $\ne 0$, pilih alasan selisih.</p>
+                        <p class="text-[11px] text-slate-400">Ketik jumlah fisik hasil hitung. Jika selisih &ne; 0, pilih alasan selisih.</p>
                     </div>
                     
                     <button type="button" onclick="matchAll()" class="rounded-xl bg-slate-100 hover:bg-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 transition" title="Isi semua hitungan fisik sama dengan stok sistem">

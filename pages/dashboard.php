@@ -61,12 +61,24 @@ require_once __DIR__ . '/../includes/navbar.php';
                 FROM transactions t
                 LEFT JOIN users u ON t.user_id = u.id
                 LEFT JOIN suppliers s ON t.supplier_id = s.id
-                ORDER BY t.created_at DESC
+                ORDER BY FIELD(t.status, 'pending', 'completed', 'cancelled'), t.created_at DESC
                 LIMIT 6
             ");
             $recentTransactions = $stmtRecent->fetchAll();
 
-            // 6. Data Tren 7 Hari Terakhir untuk Chart
+            // 5b. Request Menunggu Realisasi Lapangan (Inbound & Outbound Pending)
+            $stmtPending = $pdo->query("
+                SELECT t.*, s.name as supplier_name, u_req.name as requester_name
+                FROM transactions t
+                LEFT JOIN suppliers s ON t.supplier_id = s.id
+                LEFT JOIN users u_req ON COALESCE(t.requested_by, t.user_id) = u_req.id
+                WHERE t.status = 'pending'
+                ORDER BY t.created_at DESC
+                LIMIT 8
+            ");
+            $pendingRequests = $stmtPending->fetchAll();
+
+            // 6. Data Tren 7 Hari Terakhir untuk Chart (Hanya yang sudah selesai direalisasi)
             $days = [];
             $inboundCounts = [];
             $outboundCounts = [];
@@ -74,11 +86,11 @@ require_once __DIR__ . '/../includes/navbar.php';
                 $d = date('Y-m-d', strtotime("-$i days"));
                 $days[] = date('d M', strtotime($d));
 
-                $qIn = $pdo->prepare("SELECT COALESCE(SUM(total_items), 0) FROM transactions WHERE type = 'in' AND transaction_date = ?");
+                $qIn = $pdo->prepare("SELECT COALESCE(SUM(total_items), 0) FROM transactions WHERE type = 'in' AND status = 'completed' AND transaction_date = ?");
                 $qIn->execute([$d]);
                 $inboundCounts[] = (int)$qIn->fetchColumn();
 
-                $qOut = $pdo->prepare("SELECT COALESCE(SUM(total_items), 0) FROM transactions WHERE type = 'out' AND transaction_date = ?");
+                $qOut = $pdo->prepare("SELECT COALESCE(SUM(total_items), 0) FROM transactions WHERE type = 'out' AND status = 'completed' AND transaction_date = ?");
                 $qOut->execute([$d]);
                 $outboundCounts[] = (int)$qOut->fetchColumn();
             }
@@ -105,38 +117,171 @@ require_once __DIR__ . '/../includes/navbar.php';
         <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
                 <h1 class="text-2xl font-black tracking-tight text-slate-900">
-                    Ringkasan Inventaris
+                    <?= is_petugas() ? 'Dashboard Petugas Agen' : (is_gudang() ? 'Dashboard Operasional Gudang' : 'Ringkasan Inventaris (Superadmin)') ?>
                 </h1>
                 <p class="text-xs text-slate-500 mt-1">
-                    Status stok real-time, perkiraan pergerakan barang, dan indikator penting hari ini.
+                    <?php if (is_petugas()): ?>
+                        Buat permintaan restocking barang ke Bagian Gudang dan pantau notifikasi tindakan lanjutannya.
+                    <?php elseif (is_gudang()): ?>
+                        Proses permintaan restock dari Petugas, kelola barang masuk/keluar, dan kirim laporan ke Superadmin.
+                    <?php else: ?>
+                        Status stok real-time, laporan pengeluaran dari gudang, dan analitik inventaris.
+                    <?php endif; ?>
                 </p>
             </div>
 
-            <!-- Quick Action Shortcuts (Sortly/Odoo Speed Bar) -->
+            <!-- Quick Action Shortcuts -->
             <div class="flex flex-wrap items-center gap-2">
-                <a 
-                    href="<?= BASE_URL ?>index.php?page=inbound_create" 
-                    class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 transition"
-                >
-                    <i data-lucide="arrow-down-left" class="h-4 w-4"></i>
-                    <span>Barang Masuk</span>
-                </a>
-                <a 
-                    href="<?= BASE_URL ?>index.php?page=outbound_create" 
-                    class="inline-flex items-center gap-1.5 rounded-xl bg-crimson-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-crimson-700 transition"
-                >
-                    <i data-lucide="arrow-up-right" class="h-4 w-4"></i>
-                    <span>Barang Keluar</span>
-                </a>
-                <a 
-                    href="<?= BASE_URL ?>index.php?page=opname_create" 
-                    class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-sm hover:bg-slate-50 transition"
-                >
-                    <i data-lucide="clipboard-check" class="h-4 w-4 text-brand-600"></i>
-                    <span>Stock Opname</span>
-                </a>
+                <?php if (is_petugas()): ?>
+                    <a 
+                        href="<?= BASE_URL ?>index.php?page=outbound_create" 
+                        class="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-brand-600 to-crimson-600 px-4 py-2 text-xs font-bold text-white shadow-md hover:from-brand-700 hover:to-crimson-700 transition"
+                    >
+                        <i data-lucide="plus-circle" class="h-4 w-4"></i>
+                        <span>Buat Permintaan Restock</span>
+                    </a>
+                    <a 
+                        href="<?= BASE_URL ?>index.php?page=notifications" 
+                        class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-sm hover:bg-slate-50 transition"
+                    >
+                        <i data-lucide="bell-ring" class="h-4 w-4 text-brand-600"></i>
+                        <span>Notifikasi Lanjutan</span>
+                    </a>
+                <?php else: ?>
+                    <a 
+                        href="<?= BASE_URL ?>index.php?page=inbound_create" 
+                        class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 transition"
+                    >
+                        <i data-lucide="arrow-down-left" class="h-4 w-4"></i>
+                        <span>Barang Masuk</span>
+                    </a>
+                    <a 
+                        href="<?= BASE_URL ?>index.php?page=outbound&status=pending" 
+                        class="inline-flex items-center gap-1.5 rounded-xl bg-crimson-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-crimson-700 transition"
+                    >
+                        <i data-lucide="arrow-up-right" class="h-4 w-4"></i>
+                        <span>Proses Permintaan Keluar</span>
+                    </a>
+                    <a 
+                        href="<?= BASE_URL ?>index.php?page=opname_create" 
+                        class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-sm hover:bg-slate-50 transition"
+                    >
+                        <i data-lucide="clipboard-check" class="h-4 w-4 text-brand-600"></i>
+                        <span>Stock Opname</span>
+                    </a>
+                <?php endif; ?>
             </div>
         </div>
+
+        <?php if (is_petugas()): 
+            $uid = (int)$_SESSION['user']['id'];
+            $myRequests = $pdo ? $pdo->prepare("SELECT * FROM transactions WHERE type = 'out' AND COALESCE(requested_by, user_id) = :uid ORDER BY created_at DESC LIMIT 8") : null;
+            if ($myRequests) { $myRequests->execute(['uid' => $uid]); $myReqRows = $myRequests->fetchAll(); } else { $myReqRows = []; }
+
+            $myNotifs = $pdo ? $pdo->prepare("SELECT * FROM notifications WHERE target_role = 'petugas' AND (target_user_id IS NULL OR target_user_id = :uid) ORDER BY created_at DESC LIMIT 5") : null;
+            if ($myNotifs) { $myNotifs->execute(['uid' => $uid]); $myNotifRows = $myNotifs->fetchAll(); } else { $myNotifRows = []; }
+        ?>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Notifikasi Tindakan Lanjutan dari Gudang -->
+                <div class="rounded-3xl bg-white p-5 shadow-sm border border-slate-100">
+                    <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
+                        <div>
+                            <h2 class="text-sm font-bold text-slate-900">Notifikasi Tindakan Lanjutan (Dari Gudang)</h2>
+                            <p class="text-xs text-slate-400">Info pengambilan/penerimaan barang yang sudah diproses Gudang</p>
+                        </div>
+                        <a href="<?= BASE_URL ?>index.php?page=notifications" class="text-xs font-bold text-brand-600 hover:text-brand-700">Lihat Semua &rarr;</a>
+                    </div>
+                    <div class="space-y-2.5">
+                        <?php if (empty($myNotifRows)): ?>
+                            <div class="py-8 text-center text-xs text-slate-400">Belum ada notifikasi dari Bagian Gudang.</div>
+                        <?php else: foreach ($myNotifRows as $mn): ?>
+                            <div class="p-3 rounded-2xl <?= $mn['is_read'] ? 'bg-slate-50 border-slate-100' : 'bg-orange-50/70 border-orange-200' ?> border text-xs">
+                                <div class="font-bold text-slate-900"><?= sanitize($mn['title']) ?></div>
+                                <div class="text-slate-600 mt-0.5"><?= sanitize($mn['message']) ?></div>
+                                <div class="text-[10px] text-slate-400 mt-1"><?= format_date($mn['created_at'], true) ?></div>
+                            </div>
+                        <?php endforeach; endif; ?>
+                    </div>
+                </div>
+
+                <!-- Riwayat Permintaan Restock Saya -->
+                <div class="rounded-3xl bg-white p-5 shadow-sm border border-slate-100">
+                    <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
+                        <div>
+                            <h2 class="text-sm font-bold text-slate-900">Permintaan Restock Terakhir Saya</h2>
+                            <p class="text-xs text-slate-400">Pantau status permintaan yang Anda ajukan ke Gudang</p>
+                        </div>
+                        <a href="<?= BASE_URL ?>index.php?page=outbound" class="text-xs font-bold text-brand-600 hover:text-brand-700">Semua &rarr;</a>
+                    </div>
+                    <div class="space-y-2.5">
+                        <?php if (empty($myReqRows)): ?>
+                            <div class="py-8 text-center text-xs text-slate-400">Anda belum membuat permintaan restock.</div>
+                        <?php else: foreach ($myReqRows as $mr): ?>
+                            <div class="flex items-center justify-between p-3 rounded-2xl bg-slate-50 border border-slate-100 text-xs">
+                                <div>
+                                    <div class="font-mono font-bold text-slate-900"><?= sanitize($mr['transaction_no']) ?></div>
+                                    <div class="text-[11px] text-slate-500"><?= format_date($mr['transaction_date']) ?> &bull; <?= number_format($mr['total_items']) ?> unit</div>
+                                </div>
+                                <div>
+                                    <?php if ($mr['status'] === 'pending'): ?>
+                                        <span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-800">⏳ Diproses Gudang</span>
+                                    <?php elseif ($mr['status'] === 'completed'): ?>
+                                        <span class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800">✅ Sudah Dikeluarkan</span>
+                                    <?php else: ?>
+                                        <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-500">❌ Dibatalkan</span>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        <?php endforeach; endif; ?>
+                    </div>
+                </div>
+            </div>
+        <?php else: ?>
+
+        <?php if (!empty($pendingRequests)): ?>
+        <!-- Banner Tugas Pending: Permintaan Restock dari Petugas Menunggu Diproses Gudang -->
+        <div class="mb-6 rounded-3xl bg-gradient-to-r from-amber-50 via-orange-50 to-rose-50 border border-amber-200/80 p-5 shadow-sm">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="h-9 w-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-sm">
+                        <i data-lucide="clipboard-list" class="h-5 w-5"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-sm font-black text-slate-900">Permintaan Restock Menunggu Pengeluaran Gudang (<?= count($pendingRequests) ?>)</h2>
+                        <p class="text-[11px] text-slate-600">Permintaan dari Petugas yang perlu dikeluarkan oleh Bagian Gudang &amp; dibuatkan laporannya.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <?php foreach ($pendingRequests as $req): 
+                    $isIn = $req['type'] === 'in';
+                    $realizeUrl = BASE_URL . 'index.php?page=' . ($isIn ? 'inbound_realize' : 'outbound_realize') . '&id=' . $req['id'];
+                ?>
+                    <div class="rounded-2xl bg-white p-3.5 border border-amber-100 shadow-sm flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="h-9 w-9 rounded-xl shrink-0 flex items-center justify-center <?= $isIn ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-crimson-600' ?>">
+                                <i data-lucide="<?= $isIn ? 'arrow-down-left' : 'arrow-up-right' ?>" class="h-4 w-4"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="font-mono text-xs font-bold text-slate-900"><?= sanitize($req['transaction_no']) ?></span>
+                                    <span class="rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase <?= $isIn ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-crimson-700' ?>">
+                                        <?= $isIn ? 'Masuk' : 'Restock Keluar' ?>
+                                    </span>
+                                </div>
+                                <div class="text-[11px] text-slate-500 truncate">
+                                    <?= $isIn ? ('Supplier: ' . sanitize($req['supplier_name'] ?? '-')) : ('Peminta: ' . sanitize($req['requester_name'] ?? $req['destination'] ?? '-')) ?> &bull; <?= number_format($req['total_items']) ?> unit
+                                </div>
+                            </div>
+                        </div>
+                        <a href="<?= $realizeUrl ?>" class="shrink-0 rounded-xl <?= $isIn ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-crimson-600 hover:bg-crimson-700' ?> px-3 py-1.5 text-[11px] font-bold text-white shadow-sm transition">
+                            <?= $isIn ? 'Realisasi' : 'Keluarkan & Lapor' ?> &rarr;
+                        </a>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        </div>
+        <?php endif; ?>
 
         <!-- 4 Key Metric Cards (Sortly Visual Style) -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
@@ -344,73 +489,81 @@ require_once __DIR__ . '/../includes/navbar.php';
             </div>
 
         </div>
+        <?php endif; ?>
 
     </main>
 </div>
 
 <script>
-document.addEventListener('DOMContentLoaded', () => {
-    // 1. Transaction Activity Chart
-    const ctxTrx = document.getElementById('trxChart');
-    if (ctxTrx) {
-        new Chart(ctxTrx, {
-            type: 'bar',
-            data: {
-                labels: <?= json_encode($days ?? []) ?>,
-                datasets: [
-                    {
-                        label: 'Barang Masuk',
-                        data: <?= json_encode($inboundCounts ?? []) ?>,
-                        backgroundColor: '#10b981',
-                        borderRadius: 6,
+(function initDashboardCharts() {
+    const run = () => {
+        // 1. Transaction Activity Chart
+        const ctxTrx = document.getElementById('trxChart');
+        if (ctxTrx) {
+            new Chart(ctxTrx, {
+                type: 'bar',
+                data: {
+                    labels: <?= json_encode($days ?? []) ?>,
+                    datasets: [
+                        {
+                            label: 'Barang Masuk',
+                            data: <?= json_encode($inboundCounts ?? []) ?>,
+                            backgroundColor: '#10b981',
+                            borderRadius: 6,
+                        },
+                        {
+                            label: 'Barang Keluar',
+                            data: <?= json_encode($outboundCounts ?? []) ?>,
+                            backgroundColor: '#ea580c',
+                            borderRadius: 6,
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top', labels: { boxWidth: 12, font: { family: 'Plus Jakarta Sans', size: 11 } } }
                     },
-                    {
-                        label: 'Barang Keluar',
-                        data: <?= json_encode($outboundCounts ?? []) ?>,
-                        backgroundColor: '#ea580c',
-                        borderRadius: 6,
+                    scales: {
+                        x: { grid: { display: false } },
+                        y: { beginAtZero: true, ticks: { precision: 0 } }
                     }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: { position: 'top', labels: { boxWidth: 12, font: { family: 'Plus Jakarta Sans', size: 11 } } }
-                },
-                scales: {
-                    x: { grid: { display: false } },
-                    y: { beginAtZero: true, ticks: { precision: 0 } }
                 }
-            }
-        });
-    }
+            });
+        }
 
-    // 2. Category Donut Chart
-    const ctxCat = document.getElementById('categoryChart');
-    if (ctxCat) {
-        new Chart(ctxCat, {
-            type: 'doughnut',
-            data: {
-                labels: <?= json_encode($catLabels ?? []) ?>,
-                datasets: [{
-                    data: <?= json_encode($catValues ?? []) ?>,
-                    backgroundColor: ['#ea580c', '#dc2626', '#f59e0b', '#3b82f6', '#8b5cf6'],
-                    borderWidth: 2,
-                    borderColor: '#ffffff'
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } }
+        // 2. Category Donut Chart
+        const ctxCat = document.getElementById('categoryChart');
+        if (ctxCat) {
+            new Chart(ctxCat, {
+                type: 'doughnut',
+                data: {
+                    labels: <?= json_encode($catLabels ?? []) ?>,
+                    datasets: [{
+                        data: <?= json_encode($catValues ?? []) ?>,
+                        backgroundColor: ['#ea580c', '#dc2626', '#f59e0b', '#3b82f6', '#8b5cf6'],
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
+                    }]
                 },
-                cutout: '70%'
-            }
-        });
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } }
+                    },
+                    cutout: '70%'
+                }
+            });
+        }
+    };
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', run);
+    } else {
+        run();
     }
-});
+})();
 </script>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

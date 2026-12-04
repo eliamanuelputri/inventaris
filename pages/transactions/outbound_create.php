@@ -1,11 +1,12 @@
 <?php
-$pageTitle = 'Catat Barang Keluar - ' . APP_NAME;
+$pageTitle = (is_petugas() ? 'Buat Permintaan Restock Barang' : 'Catat / Request Barang Keluar') . ' - ' . APP_NAME;
 require_once __DIR__ . '/../../includes/header.php';
 require_once __DIR__ . '/../../includes/navbar.php';
 
 $pdo = db();
 $products = $pdo ? $pdo->query("SELECT id, sku, name, selling_price, purchase_price, current_stock, track_expiry FROM products WHERE current_stock > 0 ORDER BY name ASC")->fetchAll() : [];
 $presetProductId = (int)($_GET['product_id'] ?? 0);
+$currentUser = current_user();
 ?>
 
 <div class="flex-1 flex overflow-hidden">
@@ -21,10 +22,12 @@ $presetProductId = (int)($_GET['product_id'] ?? 0);
                 <span class="text-slate-600 font-semibold">Form Transaksi Pengeluaran</span>
             </div>
             <h1 class="text-2xl font-black tracking-tight text-slate-900">
-                Pencatatan Barang Keluar (Distribusi / Penjualan)
+                <?= is_petugas() ? 'Buat Permintaan Restocking Barang' : 'Buat Request / Pengeluaran Barang' ?>
             </h1>
             <p class="text-xs text-slate-500 mt-1">
-                Catat pengeluaran barang. Sistem akan memvalidasi kecukupan stok dan menguranginya secara real-time.
+                <?= is_petugas()
+                    ? 'Ajukan permintaan restock barang ke Bagian Gudang. Gudang akan memproses pengeluaran dan mengirim notifikasi lanjutan.'
+                    : 'Catat permintaan pengeluaran barang untuk diproses Bagian Gudang atau realisasikan langsung.' ?>
             </p>
         </div>
 
@@ -38,16 +41,21 @@ $presetProductId = (int)($_GET['product_id'] ?? 0);
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">Tujuan / Peruntukan Keluar <span class="text-crimson-600">*</span></label>
                         <select name="reason" required class="w-full rounded-xl border border-slate-200 py-2.5 px-3 text-xs text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500">
-                            <option value="penjualan">Penjualan ke Konsumen / Mitra</option>
-                            <option value="pemakaian_internal">Pemakaian Internal / Divisi Operasional</option>
-                            <option value="kerusakan">Barang Rusak / Afkir / Kadaluarsa</option>
-                            <option value="retur">Retur Pengembalian ke Supplier</option>
+                            <?php if (is_petugas()): ?>
+                                <option value="restock_petugas" selected>Permintaan Restock Agen / Petugas</option>
+                            <?php else: ?>
+                                <option value="restock_petugas">Permintaan Restock Agen / Petugas</option>
+                                <option value="penjualan">Penjualan ke Konsumen / Mitra</option>
+                                <option value="pemakaian_internal">Pemakaian Internal / Divisi Operasional</option>
+                                <option value="kerusakan">Barang Rusak / Afkir / Kadaluarsa</option>
+                                <option value="retur">Retur Pengembalian ke Supplier</option>
+                            <?php endif; ?>
                         </select>
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">Penerima / Customer / Divisi</label>
-                        <input type="text" name="destination" placeholder="Contoh: Barista Outlet Cabang 1 / Toko Retail" class="w-full rounded-xl border border-slate-200 py-2.5 px-3 text-xs text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Peminta / Tujuan / Agen</label>
+                        <input type="text" name="destination" value="<?= is_petugas() ? sanitize($currentUser['name'] ?? '') : '' ?>" placeholder="Contoh: Nama Agen / Outlet / Customer" class="w-full rounded-xl border border-slate-200 py-2.5 px-3 text-xs text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500">
                     </div>
 
                     <div>
@@ -109,14 +117,31 @@ $presetProductId = (int)($_GET['product_id'] ?? 0);
                 </div>
             </div>
 
-            <!-- Submit Button -->
-            <div class="flex items-center justify-end gap-3 pt-2">
-                <a href="<?= BASE_URL ?>index.php?page=outbound" class="rounded-xl border border-slate-200 bg-white py-2.5 px-5 text-xs font-bold text-slate-600 hover:bg-slate-50 transition">
-                    Batal
-                </a>
-                <button type="submit" class="rounded-xl bg-gradient-to-r from-crimson-600 to-rose-700 py-2.5 px-7 text-xs font-bold text-white shadow-lg shadow-crimson-500/25 hover:from-crimson-700 hover:to-rose-800 transition">
-                    Simpan & Kurangi Stok
-                </button>
+            <!-- Submit Button & Mode Realisasi -->
+            <div class="rounded-2xl bg-rose-50/70 border border-rose-200/80 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <?php if (!is_petugas()): ?>
+                    <label class="flex items-start gap-2.5 cursor-pointer">
+                        <input type="checkbox" name="realize_now" value="1" class="mt-0.5 h-4 w-4 rounded border-slate-300 text-crimson-600 focus:ring-crimson-500">
+                        <div class="text-xs">
+                            <span class="font-bold text-slate-900">Realisasi Langsung Sekarang (Keluarkan Stok &amp; Kirim Laporan)</span>
+                            <span class="block text-[11px] text-slate-500">Jika tidak dicentang, permintaan berstatus <strong>Pending</strong> menunggu proses Bagian Gudang.</span>
+                        </div>
+                    </label>
+                <?php else: ?>
+                    <div class="text-xs text-slate-600">
+                        <span class="font-bold text-slate-900 block">Alur Permintaan Restock</span>
+                        <span>Permintaan akan masuk ke <strong>Bagian Gudang</strong> untuk diproses pengeluarannya.</span>
+                    </div>
+                <?php endif; ?>
+
+                <div class="flex items-center justify-end gap-3 shrink-0">
+                    <a href="<?= BASE_URL ?>index.php?page=outbound" class="rounded-xl border border-slate-200 bg-white py-2.5 px-5 text-xs font-bold text-slate-600 hover:bg-slate-50 transition">
+                        Batal
+                    </a>
+                    <button type="submit" class="rounded-xl bg-gradient-to-r from-crimson-600 to-rose-700 py-2.5 px-7 text-xs font-bold text-white shadow-lg shadow-crimson-500/25 hover:from-crimson-700 hover:to-rose-800 transition">
+                        <?= is_petugas() ? 'Kirim Permintaan ke Gudang' : 'Simpan Permintaan Keluar' ?>
+                    </button>
+                </div>
             </div>
 
         </form>
@@ -125,8 +150,8 @@ $presetProductId = (int)($_GET['product_id'] ?? 0);
 </div>
 
 <script>
-const productsData = <?= json_encode($products) ?>;
-let rowIndex = 0;
+var productsData = <?= json_encode($products) ?>;
+var rowIndex = 0;
 
 function addRow(presetPid = 0) {
     const tbody = document.getElementById('items-body');
@@ -259,9 +284,11 @@ function calculateTotals() {
     document.getElementById('total-amount-cell').innerText = 'Rp ' + totalAmount.toLocaleString('id-ID');
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => addRow(<?= $presetProductId ?>));
+} else {
     addRow(<?= $presetProductId ?>);
-});
+}
 </script>
 
 <?php require_once __DIR__ . '/../../includes/footer.php'; ?>

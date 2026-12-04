@@ -1,6 +1,7 @@
 <?php
 $pageTitle = 'Tambah Barang Baru - ' . APP_NAME;
 require_once __DIR__ . '/../../includes/header.php';
+require_admin();
 require_once __DIR__ . '/../../includes/navbar.php';
 
 $pdo = db();
@@ -90,7 +91,7 @@ $autoSku = generate_sku('BRG');
 
                         <div>
                             <label class="block text-xs font-bold text-slate-700 mb-1">Nama Barang <span class="text-crimson-600">*</span></label>
-                            <input type="text" name="name" required placeholder="Contoh: Biji Kopi Arabika Gayo 1kg" class="w-full rounded-xl border border-slate-200 py-2 px-3 text-xs text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500">
+                            <input type="text" name="name" required placeholder="Contoh: Biji Kopi Arabika Gayo (Pack 1kg)" class="w-full rounded-xl border border-slate-200 py-2 px-3 text-xs text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500">
                         </div>
 
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">

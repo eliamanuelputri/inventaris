@@ -68,27 +68,35 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
             </form>
 
-            <!-- Demo Account Quick-Fill Buttons -->
+            <!-- Demo Account Quick-Fill Buttons (3 Roles) -->
             <div class="mt-6 pt-6 border-t border-slate-100">
                 <p class="text-center text-xs font-semibold text-slate-400 mb-3 uppercase tracking-wider">
                     Akun Uji Coba Cepat (1-Klik)
                 </p>
-                <div class="grid grid-cols-2 gap-2.5">
+                <div class="grid grid-cols-3 gap-2">
                     <button 
                         type="button" 
                         onclick="fillDemo('admin', 'admin123')"
                         class="flex flex-col items-center justify-center p-2.5 rounded-xl border border-brand-200 bg-brand-50/60 hover:bg-brand-100/70 text-slate-800 transition"
                     >
-                        <span class="text-xs font-bold text-brand-700">Akun Admin</span>
-                        <span class="text-[10px] text-slate-500">Kelola Semua Data</span>
+                        <span class="text-xs font-bold text-brand-700">Superadmin</span>
+                        <span class="text-[10px] text-slate-500 text-center">Kelola Semua</span>
+                    </button>
+                    <button 
+                        type="button" 
+                        onclick="fillDemo('gudang', 'gudang123')"
+                        class="flex flex-col items-center justify-center p-2.5 rounded-xl border border-emerald-200 bg-emerald-50/60 hover:bg-emerald-100/70 text-slate-800 transition"
+                    >
+                        <span class="text-xs font-bold text-emerald-700">Gudang</span>
+                        <span class="text-[10px] text-slate-500 text-center">Keluar &amp; Lapor</span>
                     </button>
                     <button 
                         type="button" 
                         onclick="fillDemo('petugas', 'petugas123')"
-                        class="flex flex-col items-center justify-center p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 transition"
+                        class="flex flex-col items-center justify-center p-2.5 rounded-xl border border-blue-200 bg-blue-50/60 hover:bg-blue-100/70 text-slate-800 transition"
                     >
-                        <span class="text-xs font-bold text-slate-700">Akun Petugas</span>
-                        <span class="text-[10px] text-slate-500">Transaksi & Opname</span>
+                        <span class="text-xs font-bold text-blue-700">Petugas</span>
+                        <span class="text-[10px] text-slate-500 text-center">Req Restock</span>
                     </button>
                 </div>
             </div>
