@@ -152,6 +152,7 @@ CREATE TABLE stock_mutations (
     location_id INT NULL,
     reference_type VARCHAR(50) NOT NULL,
     reference_no VARCHAR(50) NOT NULL,
+    invoice_no VARCHAR(30) NULL,
     qty_in INT NOT NULL DEFAULT 0,
     qty_out INT NOT NULL DEFAULT 0,
     stock_after INT NOT NULL,

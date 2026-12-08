@@ -1,6 +1,7 @@
 <?php
 $pageTitle = 'Kartu Mutasi Stok - ' . APP_NAME;
 require_once __DIR__ . '/../../includes/header.php';
+require_gudang();
 require_once __DIR__ . '/../../includes/navbar.php';
 
 $pdo = db();
@@ -130,6 +131,7 @@ $mutations = $stmt->fetchAll();
                                 <th class="px-4 py-3 text-right font-black text-slate-900">Saldo Akhir</th>
                                 <th class="px-4 py-3">Keterangan</th>
                                 <th class="px-4 py-3">Petugas</th>
+                                <th class="px-4 py-3 text-center">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
@@ -161,6 +163,16 @@ $mutations = $stmt->fetchAll();
                                     </td>
                                     <td class="px-4 py-3 text-slate-500"><?= sanitize($m['notes'] ?? '-') ?></td>
                                     <td class="px-4 py-3 text-slate-500 font-medium"><?= sanitize($m['user_name'] ?? '-') ?></td>
+                                    <td class="px-4 py-3 text-center whitespace-nowrap">
+                                        <a 
+                                            href="<?= BASE_URL ?>index.php?page=mutation_invoice&id=<?= $m['id'] ?>" 
+                                            class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:border-brand-500 hover:text-brand-600 hover:bg-brand-50/50 transition shadow-sm"
+                                            title="Pratinjau &amp; Cetak Faktur Mutasi"
+                                        >
+                                            <i data-lucide="printer" class="h-3.5 w-3.5"></i>
+                                            <span>Cetak Faktur</span>
+                                        </a>
+                                    </td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>

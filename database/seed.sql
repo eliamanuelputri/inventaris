@@ -88,6 +88,8 @@ INSERT INTO stock_opname_items (id, opname_id, product_id, location_id, system_q
 INSERT INTO settings (setting_key, setting_value) VALUES
 ('app_name', 'INVENTA'),
 ('company_name', 'Inventa Logistik Mandiri'),
+('company_address', 'Jl. Raya Logistik Industri No. 88, Kawasan Pergudangan, Jakarta'),
+('company_contact', 'Telp: (021) 555-0199 | Email: gudang@inventaris.com'),
 ('currency_symbol', 'Rp'),
 ('expiry_alert_days', '30'),
 ('forecast_days', '30'),

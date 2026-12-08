@@ -275,6 +275,9 @@ $mutations = $stmtMutations->fetchAll();
                                 <th class="px-4 py-3 text-right text-slate-900 font-bold">Saldo Stok</th>
                                 <th class="px-4 py-3">Keterangan</th>
                                 <th class="px-4 py-3">Petugas</th>
+                                <?php if (is_gudang() || is_superadmin()): ?>
+                                    <th class="px-4 py-3 text-center no-print">Aksi</th>
+                                <?php endif; ?>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
@@ -296,6 +299,17 @@ $mutations = $stmtMutations->fetchAll();
                                     </td>
                                     <td class="px-4 py-3 text-slate-500"><?= sanitize($m['notes'] ?? '-') ?></td>
                                     <td class="px-4 py-3 text-slate-500 font-medium"><?= sanitize($m['user_name'] ?? '-') ?></td>
+                                    <?php if (is_gudang() || is_superadmin()): ?>
+                                        <td class="px-4 py-3 text-center whitespace-nowrap no-print">
+                                            <a 
+                                                href="<?= BASE_URL ?>index.php?page=mutation_invoice&id=<?= $m['id'] ?>&from=product" 
+                                                class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:border-brand-500 hover:text-brand-600 transition"
+                                            >
+                                                <i data-lucide="printer" class="h-3 w-3"></i>
+                                                <span>Cetak Faktur</span>
+                                            </a>
+                                        </td>
+                                    <?php endif; ?>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>

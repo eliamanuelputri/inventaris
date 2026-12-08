@@ -151,6 +151,17 @@ class Database {
                     FOREIGN KEY (transaction_id) REFERENCES transactions(id) ON DELETE CASCADE
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
             ");
+            // Tambah kolom invoice_no pada stock_mutations jika belum ada (untuk Cetak Faktur Mutasi permanen)
+            $mutCols = $pdo->query("SHOW COLUMNS FROM stock_mutations")->fetchAll(PDO::FETCH_COLUMN);
+            if ($mutCols && !in_array('invoice_no', $mutCols)) {
+                $pdo->exec("ALTER TABLE stock_mutations ADD COLUMN invoice_no VARCHAR(30) NULL AFTER reference_no");
+                $pdo->exec("CREATE INDEX idx_stock_mutations_invoice_no ON stock_mutations(invoice_no)");
+            }
+
+            // Pastikan setting alamat & kontak perusahaan tersedia untuk Kop Faktur
+            $pdo->exec("INSERT IGNORE INTO settings (setting_key, setting_value) VALUES ('company_name', 'Inventa Logistik Mandiri')");
+            $pdo->exec("INSERT IGNORE INTO settings (setting_key, setting_value) VALUES ('company_address', 'Jl. Raya Logistik Industri No. 88, Kawasan Pergudangan, Jakarta')");
+            $pdo->exec("INSERT IGNORE INTO settings (setting_key, setting_value) VALUES ('company_contact', 'Telp: (021) 555-0199 | Email: gudang@inventaris.com')");
         } catch (PDOException $ex) {
             error_log("Upgrade notice: " . $ex->getMessage());
         }

@@ -232,6 +232,7 @@ $flash = flash_get();
                     'inbound_realize': 'inbound',
                     'outbound_create': 'outbound',
                     'outbound_realize': 'outbound',
+                    'mutation_invoice': 'stock_cards',
                     'opname_create': 'opname',
                     'opname_detail': 'opname'
                 };

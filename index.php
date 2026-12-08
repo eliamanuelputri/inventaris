@@ -105,6 +105,7 @@ $routes = [
     'outbound_create' => 'pages/transactions/outbound_create.php',
     'outbound_realize'=> 'pages/transactions/outbound_realize.php',
     'stock_cards'     => 'pages/transactions/stock_cards.php',
+    'mutation_invoice'=> 'pages/transactions/mutation_invoice.php',
     'forecasting'     => 'pages/forecasting/index.php',
     'opname'          => 'pages/opname/index.php',
     'opname_create'   => 'pages/opname/create.php',
